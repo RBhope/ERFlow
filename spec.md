@@ -148,6 +148,7 @@ Scenario: AC-009 - Preserve human clinical authority
 Given ERFlow has generated an UrgencyRecommendation
 When the recommendation is displayed
 Then ERFlow does not automatically assign the final TriagePriority
+And any existing TriagePriority remains unchanged
 ```
 
 ### AC-010 — Display routing inputs (FR-008)
@@ -227,4 +228,3 @@ clinical priority workflows. A simulated provider alone does not
 fulfill the ML model requirement in FR-007.
 
 Trace: FR-001, FR-004, FR-007; Description.
-
