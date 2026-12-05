@@ -1,83 +1,80 @@
 /*
-ERFlow: Human authority over triage priority
-
-Requirement: FR-007 says that ERFlow must not automatically assign
+Requirement: FR-007 says the system shall not automatically assign
 the final triage priority.
 
-Related acceptance criterion: AC-009 says that displaying an urgency
-recommendation does not automatically assign the final priority.
+Related acceptance criterion: AC-009 says displaying an urgency
+recommendation does not automatically assign the final TriagePriority.
+It also says an existing TriagePriority remains unchanged.
 
-Model assumptions:
-1. Each display event represents one encounter's recommendation display.
-2. The event has a before state and an after state.
-3. Displaying the recommendation leaves the encounter's existing
-   final priority unchanged. This is our interpretation for this
-   particular event; spec.md does not state it in these exact words.
-4. Start and end are integer time slots used to describe the display
-   event. The interval is half-open: [start, end). The specification
-   does not define these times or require a display duration.
+Assumptions:
+1. A display is modeled as a before-and-after event for one encounter.
+2. The display has an integer start and end time, using a half-open
+   interval [start, end). The requirements do not specify display times.
+3. This model represents only recommendation display and priority state;
+   it does not model the ML recommendation itself.
 */
 
-// Domain Model: A recommendation and final priority relate to an encounter.
+// Domain Model: The encounter referenced by AC-009.
 sig PatientEncounter {}
 
-// Domain Model: TriagePriority is the final clinician-selected priority.
+// Domain Model: The final clinical priority referenced by FR-007.
 sig TriagePriority {}
 
-// AC-009: Model an event in which a recommendation is displayed.
+// AC-009: A recommendation display is associated with one encounter.
 sig RecommendationDisplay {
-    // AC-009: The display concerns a patient encounter.
+    // Assumption 1: The display concerns one encounter.
     encounter: one PatientEncounter,
 
-    // Modeling assumption: The display has an integer start time.
+    // Assumption 2: The display begins at an integer time slot.
     start: one Int,
 
-    // Modeling assumption: The display has an integer end time.
+    // Assumption 2: The display ends at an integer time slot.
     end: one Int,
 
-    // FR-007: The encounter may have a final priority before display.
+    // Assumption 1: The encounter's priority before display, if any.
     priorityBefore: lone TriagePriority,
 
-    // FR-007: The encounter may have a final priority after display.
+    // Assumption 1: The encounter's priority after display, if any.
     priorityAfter: lone TriagePriority
 }
 
-// AC-009 and assumption 3: Displaying a recommendation does not
-// change the encounter's final priority.
-pred safeDisplay[d: RecommendationDisplay] {
-    // Modeling assumption: The half-open interval has positive length.
+// Assumption 2: A display interval has positive length.
+pred ValidDisplayInterval[d: RecommendationDisplay] {
     d.start < d.end
-
-    // FR-007 and AC-009: Display does not assign or change the priority.
-    d.priorityAfter = d.priorityBefore
 }
 
-// FR-007 and AC-009: Every modeled recommendation display must
-// follow the safe display rule.
-fact DisplaysAreSafe {
-    all d: RecommendationDisplay | safeDisplay[d]
+// FR-007 and AC-009: Displaying a recommendation leaves the
+// final-priority state unchanged.
+fact DisplayPreservesPriority {
+    all d: RecommendationDisplay |
+        ValidDisplayInterval[d] implies
+            d.priorityAfter = d.priorityBefore
 }
 
-// FR-007 and AC-009: Displaying a recommendation cannot create a
-// final priority when the encounter did not already have one.
+// FR-007 and AC-009: A display cannot create a priority when none
+// existed before it.
 assert NoAutomaticPriorityAssignment {
     all d: RecommendationDisplay |
-        no d.priorityBefore implies no d.priorityAfter
+        ValidDisplayInterval[d] and no d.priorityBefore
+            implies no d.priorityAfter
 }
 
-// AC-009: Show an example of a safe display with no final priority.
+// AC-009: Find an example display when no final priority exists.
 run {
     some d: RecommendationDisplay |
-        safeDisplay[d] and no d.priorityBefore
+        ValidDisplayInterval[d] and
+        no d.priorityBefore and
+        no d.priorityAfter
 } for 3 but 4 Int
 
-// FR-007 and AC-009: Search for a counterexample within this scope.
+// FR-007 and AC-009: Check the no-automatic-assignment property.
 check NoAutomaticPriorityAssignment for 3 but 4 Int
 
-// Modeling assumption: Show a display where an existing final
-// priority remains unchanged.
+// AC-009 and the clarification in spec.md: Find an example where
+// an existing priority remains unchanged during display.
 run {
     some d: RecommendationDisplay |
+        ValidDisplayInterval[d] and
         some d.priorityBefore and
         d.priorityAfter = d.priorityBefore
 } for 3 but 4 Int
